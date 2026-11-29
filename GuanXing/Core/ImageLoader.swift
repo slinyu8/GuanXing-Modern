@@ -61,6 +61,10 @@ struct RemoteImage: View {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
+                    // 关键修复：overlay / Color.clear 场景里父视图给的提议尺寸
+                    // 不会自动传给 Image，导致图片被压成 0 尺寸而“不显示封面”。
+                    // 显式撑满可用空间即可稳定显示。
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .transition(.opacity)
             } else {
                 ZStack {
@@ -70,25 +74,33 @@ struct RemoteImage: View {
                         endPoint: .bottomTrailing
                     )
                     if failed {
-                        Image(systemName: "sparkles.tv")
-                            .font(.system(size: 24, weight: .light))
-                            .foregroundStyle(GXTheme.secondaryText.opacity(0.6))
+                        Image(systemName: "film")
+                            .font(.system(size: 26, weight: .light))
+                            .foregroundStyle(GXTheme.secondaryText.opacity(0.5))
                     } else {
                         ProgressView()
                             .tint(GXTheme.secondaryText)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: url) {
+        .clipped()
+        .task(id: "\(url ?? "")|\(referer ?? "")") {
             image = nil
             failed = false
             guard let url, !url.isEmpty else {
                 failed = true
                 return
             }
-            let loaded = await ImagePipeline.shared.image(for: url, referer: referer)
-            if Task.isCancelled { return }
+            // URL 容错：部分采集站封面含空格/中文，直接 URL(string:) 会返回 nil。
+            let encoded = url.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? url
+            guard let valid = URL(string: encoded) else {
+                failed = true
+                return
+            }
+            let loaded = await ImagePipeline.shared.image(for: valid.absoluteString, referer: referer)
+            // 不再因 Task 取消而提前 return，避免列表滚动后图片永久空白。
             withAnimation(.easeOut(duration: 0.22)) {
                 image = loaded
                 failed = loaded == nil

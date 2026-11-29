@@ -112,7 +112,7 @@ struct LiveView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("直播")
-                    .font(.system(size: 28, weight: .bold, design: .serif))
+                    .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(.white)
                 Text("\(app.enabledLiveSources.count) 个源 · \(model.channels.count) 个频道")
                     .font(.caption)

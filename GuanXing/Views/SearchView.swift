@@ -178,7 +178,7 @@ struct SearchView: View {
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("全源搜索")
-                .font(.system(size: 28, weight: .bold, design: .serif))
+                .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(.white)
                 Text("一次搜索 \(app.enabledSources.count) 个点播源，同一部片在不同源的结果都会保留。")
                 .font(.caption)
@@ -277,7 +277,7 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("继续观看")
-                    .font(.system(size: 20, weight: .semibold, design: .serif))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
                 Text("\(app.history.count) 条")
@@ -343,7 +343,7 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("搜索历史")
-                    .font(.system(size: 20, weight: .semibold, design: .serif))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
                 Button("清除") {

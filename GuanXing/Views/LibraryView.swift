@@ -46,7 +46,7 @@ struct LibraryView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("片库")
-                    .font(.system(size: 28, weight: .bold, design: .serif))
+                    .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(.white)
                 Text("\(app.favorites.count) 个收藏 · \(app.history.count) 条记录")
                     .font(.caption)

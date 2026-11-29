@@ -35,7 +35,7 @@ struct SettingsView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("设置")
-                .font(.system(size: 28, weight: .bold, design: .serif))
+                .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(.white)
             Text("管理片源、播放偏好与本地数据")
                 .font(.caption)
@@ -182,9 +182,9 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "关于")
             actionCard(
-                icon: "sparkles",
-                title: "关于观星",
-                subtitle: "版本 \(AppVersion.display) · 致敬 LibreTV 与 TVBox",
+                icon: "info.circle",
+                title: "关于",
+                subtitle: "版本 \(AppVersion.display) · 影视聚合播放器",
                 accent: GXTheme.gold
             ) {
                 router.push(.about)
@@ -255,7 +255,7 @@ struct SettingsView: View {
     private func dataTile(value: String, label: String) -> some View {
         VStack(spacing: 4) {
             Text(value)
-                .font(.system(size: 20, weight: .semibold, design: .serif))
+                .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(.white)
             Text(label)
                 .font(.caption2)

@@ -141,17 +141,18 @@ struct HomeView: View {
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(GXTheme.gold)
-                    Text("观星")
-                        .font(.system(size: 26, weight: .bold, design: .serif))
+                HStack(spacing: 9) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.white)
-                        .tracking(2)
+                        .frame(width: 30, height: 30)
+                        .background(GXTheme.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    Text("影视")
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundStyle(.white)
                 }
-                Text("在内容的星海里，找到想看的那一颗")
-                    .font(.caption)
+                Text("发现你想看的")
+                    .font(.subheadline)
                     .foregroundStyle(GXTheme.secondaryText)
             }
             Spacer(minLength: 8)
@@ -201,7 +202,7 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Pill(text: item.sourceName.uppercased(), tint: GXTheme.gold)
                             Text(item.name)
-                                .font(.system(size: 26, weight: .bold, design: .serif))
+                                .font(.system(size: 26, weight: .bold))
                                 .foregroundStyle(.white)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
@@ -276,7 +277,7 @@ struct HomeView: View {
                 .font(.caption)
                 .foregroundStyle(GXTheme.gold)
             Text(value)
-                .font(.system(size: 21, weight: .semibold, design: .serif))
+                .font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(.white)
             Text(label)
                 .font(.caption2)

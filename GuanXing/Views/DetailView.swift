@@ -132,7 +132,7 @@ struct DetailView: View {
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(item.name)
-                .font(.system(size: 27, weight: .bold, design: .serif))
+                .font(.system(size: 27, weight: .bold))
                 .foregroundStyle(.white)
             HStack(spacing: 8) {
                 Pill(text: item.sourceName)

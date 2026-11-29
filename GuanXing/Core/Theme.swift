@@ -1,53 +1,39 @@
 import SwiftUI
 
+/// 现代流媒体风格主题：干净深色、高对比、克制的强调色。
+/// 保留所有既有常量名与视图组件名，避免其它文件编译报错。
 enum GXTheme {
-    static let background = Color(red: 0.035, green: 0.047, blue: 0.075)
-    static let surface = Color(red: 0.075, green: 0.09, blue: 0.13)
-    static let surfaceElevated = Color(red: 0.105, green: 0.123, blue: 0.17)
-    static let stroke = Color.white.opacity(0.085)
-    static let secondaryText = Color(red: 0.61, green: 0.65, blue: 0.73)
-    static let gold = Color(red: 0.96, green: 0.73, blue: 0.35)
-    static let goldSoft = Color(red: 0.83, green: 0.60, blue: 0.29)
-    static let comet = Color(red: 0.47, green: 0.75, blue: 0.96)
-    static let success = Color(red: 0.39, green: 0.82, blue: 0.62)
-    static let danger = Color(red: 0.96, green: 0.42, blue: 0.42)
+    // 纯黑灰阶体系，去掉偏蓝的科幻底色
+    static let background = Color(red: 0.055, green: 0.055, blue: 0.062)
+    static let surface = Color(red: 0.105, green: 0.105, blue: 0.118)
+    static let surfaceElevated = Color(red: 0.16, green: 0.16, blue: 0.175)
+    static let stroke = Color.white.opacity(0.10)
+    static let secondaryText = Color(red: 0.68, green: 0.69, blue: 0.72)
 
+    // 强调色改为明亮的流媒体红，克制使用
+    static let accent = Color(red: 0.98, green: 0.32, blue: 0.36)
+    static let gold = accent
+    static let goldSoft = Color(red: 0.86, green: 0.24, blue: 0.28)
+    static let comet = Color(red: 0.36, green: 0.72, blue: 0.98)
+    static let success = Color(red: 0.30, green: 0.80, blue: 0.52)
+    static let danger = Color(red: 0.98, green: 0.36, blue: 0.38)
+
+    // 简单的深色渐变，取代原科幻渐变
     static let heroGradient = LinearGradient(
         colors: [
-            Color(red: 0.08, green: 0.11, blue: 0.20),
-            Color(red: 0.13, green: 0.09, blue: 0.12),
+            Color(red: 0.16, green: 0.14, blue: 0.15),
+            Color(red: 0.09, green: 0.085, blue: 0.09),
             background
         ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
+        startPoint: .top,
+        endPoint: .bottom
     )
 }
 
+/// 保留空实现：现代风格不再绘制星空，避免大面积闪烁元素。
 struct StarfieldBackground: View {
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 12.0)) { timeline in
-            Canvas { context, size in
-                let time = timeline.date.timeIntervalSinceReferenceDate
-                for index in 0..<58 {
-                    let seed = CGFloat(index)
-                    let x = (seed * 37.31).truncatingRemainder(dividingBy: 1.0)
-                    let y = (seed * 61.73).truncatingRemainder(dividingBy: 1.0)
-                    let twinkle = CGFloat((sin(time * 0.55 + Double(seed) * 1.91) + 1) * 0.5)
-                    let radius: CGFloat = 0.55 + (seed.truncatingRemainder(dividingBy: 1.7)) * 1.05
-                    let rect = CGRect(
-                        x: x * size.width,
-                        y: y * size.height,
-                        width: radius,
-                        height: radius
-                    )
-                    context.fill(
-                        Path(ellipseIn: rect),
-                        with: .color(Color.white.opacity(0.10 + twinkle * 0.26))
-                    )
-                }
-            }
-        }
-        .allowsHitTesting(false)
+        EmptyView()
     }
 }
 
@@ -89,7 +75,7 @@ struct SectionHeader: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 20, weight: .semibold, design: .serif))
+                    .font(.system(size: 21, weight: .bold))
                     .foregroundStyle(.white)
                 if let subtitle {
                     Text(subtitle)
@@ -100,8 +86,8 @@ struct SectionHeader: View {
             Spacer()
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(GXTheme.gold)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GXTheme.accent)
             }
         }
     }
@@ -109,15 +95,15 @@ struct SectionHeader: View {
 
 struct Pill: View {
     let text: String
-    var tint: Color = GXTheme.gold
+    var tint: Color = GXTheme.accent
 
     var body: some View {
         Text(text)
-            .font(.caption2.weight(.semibold))
+            .font(.caption2.weight(.bold))
             .foregroundStyle(tint)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(tint.opacity(0.12), in: Capsule())
+            .background(tint.opacity(0.16), in: Capsule())
     }
 }
 
@@ -131,8 +117,8 @@ struct EmptyViewState: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 36, weight: .light))
-                .foregroundStyle(GXTheme.gold)
+                .font(.system(size: 38, weight: .light))
+                .foregroundStyle(GXTheme.accent)
             Text(title)
                 .font(.headline)
                 .foregroundStyle(.white)
@@ -155,20 +141,13 @@ struct EmptyViewState: View {
 struct GXPrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
-            .foregroundStyle(Color(red: 0.09, green: 0.07, blue: 0.035))
-            .padding(.horizontal, 22)
-            .padding(.vertical, 12)
-            .background(
-                LinearGradient(
-                    colors: [GXTheme.gold, GXTheme.goldSoft],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                in: Capsule()
-            )
-            .opacity(configuration.isPressed ? 0.78 : 1)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .font(.headline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 13)
+            .background(GXTheme.accent, in: Capsule())
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
 
@@ -177,8 +156,8 @@ struct GXSecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 11)
             .background(GXTheme.surfaceElevated, in: Capsule())
             .overlay(Capsule().stroke(GXTheme.stroke, lineWidth: 1))
             .opacity(configuration.isPressed ? 0.75 : 1)
