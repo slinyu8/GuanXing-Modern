@@ -8,10 +8,22 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # 多个 macOS runner 池并行尝试，谁先拿到机器谁产出 IPA。
+    # 单一 macos-15 池偶尔会长时间排队不分配 runner。
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-14, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"
 
       - name: Show toolchain
         run: |
@@ -60,7 +72,7 @@ jobs:
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: GuanXing-unsigned-ipa
+          name: GuanXing-unsigned-ipa-${{ matrix.runner }}
           path: build/GuanXing-unsigned.ipa
           retention-days: 30
 
@@ -68,7 +80,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: GuanXing-build-log
+          name: GuanXing-build-log-${{ matrix.runner }}
           path: build/build.log
           retention-days: 7
           if-no-files-found: ignore
