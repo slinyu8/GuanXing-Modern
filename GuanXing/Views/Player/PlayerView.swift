@@ -106,6 +106,29 @@ struct PlayerView: View {
         .ignoresSafeArea(edges: model.isFullscreen ? .all : [])
         .background(Color.black.ignoresSafeArea())
         .persistentSystemOverlays(model.isFullscreen ? .hidden : .automatic)
+        .sheet(isPresented: Binding(
+            get: { model.showLinePicker },
+            set: { model.showLinePicker = $0 }
+        )) {
+            LinePickerSheet(model: model)
+        }
+        .sheet(isPresented: Binding(
+            get: { model.showExternalPicker },
+            set: { model.showExternalPicker = $0 }
+        )) {
+            ExternalPlayerSheet(model: model)
+        }
+        .alert(
+            "提示",
+            isPresented: Binding(
+                get: { model.externalMessage != nil },
+                set: { if !$0 { model.externalMessage = nil } }
+            )
+        ) {
+            Button("好", role: .cancel) { model.externalMessage = nil }
+        } message: {
+            Text(model.externalMessage ?? "")
+        }
     }
 
     private func topBar(_ model: PlayerModel) -> some View {
@@ -121,15 +144,26 @@ struct PlayerView: View {
                     .frame(width: 38, height: 38)
                     .background(Color.white.opacity(0.08), in: Circle())
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(model.titleText)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text(model.subtitleText)
-                    .font(.caption2)
-                    .foregroundStyle(GXTheme.secondaryText)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(model.subtitleText)
+                        .font(.caption2)
+                        .foregroundStyle(GXTheme.secondaryText)
+                        .lineLimit(1)
+                    if let badge = model.currentMediaInfo?.badge, !badge.isEmpty {
+                        Text(badge)
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(GXTheme.gold)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(GXTheme.gold.opacity(0.15), in: Capsule())
+                            .lineLimit(1)
+                    }
+                }
             }
             Spacer()
             Button {
@@ -157,27 +191,95 @@ struct PlayerView: View {
                     .scaleEffect(1.2)
                     .allowsHitTesting(false)
             }
+            if let notice = model.autoSwitchNotice {
+                VStack {
+                    HStack(spacing: 9) {
+                        ProgressView().tint(.white).scaleEffect(0.8)
+                        Text(notice)
+                            .font(.caption)
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.black.opacity(0.76), in: Capsule())
+                    Spacer()
+                }
+                .padding(.top, 58)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .allowsHitTesting(false)
+            }
             if let error = model.errorMessage {
-                VStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle")
+                VStack(spacing: 12) {
+                    Image(systemName: model.needsExternalPlayer ? "arrow.up.right.square" : "exclamationmark.triangle")
                         .font(.title2)
                         .foregroundStyle(GXTheme.gold)
+                    if let badge = model.currentMediaInfo?.badge, !badge.isEmpty {
+                        Text(badge)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(GXTheme.gold)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(GXTheme.gold.opacity(0.16), in: Capsule())
+                    }
                     Text(error)
                         .font(.caption)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    Button("重试") {
-                        Task { await model.loadCurrentEpisode() }
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 9) {
+                        if model.needsExternalPlayer {
+                            Button {
+                                model.showExternalPicker = true
+                            } label: {
+                                Label("其他播放器打开", systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(GXPrimaryButtonStyle())
+                        } else {
+                            Button {
+                                Task { await model.loadCurrentEpisode() }
+                            } label: {
+                                Label("重试", systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(GXPrimaryButtonStyle())
+                        }
+                        Button {
+                            model.showLinePicker = true
+                        } label: {
+                            Label("切换线路", systemImage: "arrow.triangle.branch")
+                        }
+                        .buttonStyle(GXSecondaryButtonStyle())
                     }
-                    .buttonStyle(GXSecondaryButtonStyle())
+                    HStack(spacing: 14) {
+                        if model.needsExternalPlayer {
+                            Button("仍在 App 内尝试") { model.retryNativePlayback() }
+                                .font(.caption)
+                                .foregroundStyle(GXTheme.secondaryText)
+                        } else {
+                            Button("其他播放器打开") { model.showExternalPicker = true }
+                                .font(.caption)
+                                .foregroundStyle(GXTheme.secondaryText)
+                        }
+                        if model.totalLineCount > 1 {
+                            Button("复制直链") { model.copyCurrentURL() }
+                                .font(.caption)
+                                .foregroundStyle(GXTheme.secondaryText)
+                        }
+                    }
                 }
                 .padding(18)
-                .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                )
                 .padding(20)
+                .zIndex(5)
             }
             if model.controlsVisible {
                 controlsOverlay(model)
                     .transition(.opacity)
+                    .zIndex(1)
             }
         }
     }
@@ -201,7 +303,7 @@ struct PlayerView: View {
 
     private func controlsContent(_ model: PlayerModel) -> some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 8) {
                 if model.isFullscreen {
                     Button {
                         exitFullscreen(model)
@@ -212,13 +314,42 @@ struct PlayerView: View {
                     }
                 }
                 Spacer()
+                // 播放中切换线路：放在最显眼的位置，不用退出播放器
+                Button {
+                    model.showLinePicker = true
+                    model.controlsVisible = false
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.triangle.branch")
+                        Text("线路 \(model.currentLineIndex + 1)/\(model.totalLineCount)")
+                            .lineLimit(1)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.48), in: Capsule())
+                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                }
+                Button {
+                    model.showExternalPicker = true
+                    model.controlsVisible = false
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 15))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(.black.opacity(0.48), in: Circle())
+                }
                 Button {
                     model.showEpisodePicker = true
                     model.controlsVisible = false
                 } label: {
                     Image(systemName: "rectangle.stack")
+                        .font(.system(size: 15))
                         .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 34, height: 34)
+                        .background(.black.opacity(0.48), in: Circle())
                 }
             }
             .padding(.horizontal, 8)
@@ -385,9 +516,12 @@ struct PlayerView: View {
     }
 
     private func episodePanel(_ model: PlayerModel) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
+        let currentLine = model.detail.lines.indices.contains(model.currentLineIndex)
+            ? model.detail.lines[model.currentLineIndex]
+            : nil
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(model.line.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
@@ -397,12 +531,42 @@ struct PlayerView: View {
                 }
                 Spacer()
                 Button {
+                    model.showLinePicker = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.triangle.branch")
+                        Text("线路")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(GXTheme.comet)
+                }
+                Button {
                     model.showEpisodePicker = true
                 } label: {
                     Text("选集")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(GXTheme.gold)
                 }
+            }
+            if let badge = currentLine?.badge, !badge.isEmpty {
+                HStack(spacing: 7) {
+                    Image(systemName: model.lineCanPlayNatively(model.currentLineIndex)
+                          ? "checkmark.circle.fill" : "info.circle.fill")
+                        .font(.caption2)
+                    Text(badge)
+                        .font(.caption2.weight(.medium))
+                    if let note = currentLine?.note, !note.isEmpty {
+                        Text("· \(note)")
+                            .font(.caption2)
+                            .lineLimit(1)
+                    }
+                }
+                .foregroundStyle(model.lineCanPlayNatively(model.currentLineIndex)
+                                 ? GXTheme.success : GXTheme.gold)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(GXTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {

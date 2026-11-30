@@ -96,14 +96,18 @@ private actor EmbySessionCache {
     static let shared = EmbySessionCache()
     private var tokens: [String: String] = [:]
     private var userIDs: [String: String] = [:]
+    private var transcoding: [String: Bool] = [:]
 
     func token(for key: String) -> String? { tokens[key] }
     func setToken(_ value: String, for key: String) { tokens[key] = value }
     func userID(for key: String) -> String? { userIDs[key] }
     func setUserID(_ value: String, for key: String) { userIDs[key] = value }
+    func transcoding(for key: String) -> Bool? { transcoding[key] }
+    func setTranscoding(_ value: Bool, for key: String) { transcoding[key] = value }
     func clear(prefix: String) {
         tokens = tokens.filter { !$0.key.hasPrefix(prefix) }
         userIDs = userIDs.filter { !$0.key.hasPrefix(prefix) }
+        transcoding = transcoding.filter { !$0.key.hasPrefix(prefix) }
     }
 }
 
@@ -244,13 +248,22 @@ public struct EmbyClient: Sendable {
         if type == "Series" {
             let episodes = try? await fetchEpisodes(seriesID: vodID, credential: credential)
             if let episodes, !episodes.isEmpty {
-                lines.append(PlayLine(name: "剧集", episodes: episodes))
+                let info = episodes.first?.media
+                lines.append(PlayLine(
+                    name: "剧集",
+                    episodes: episodes,
+                    badge: info?.badge,
+                    note: info?.isNativePlayable == true
+                        ? "App 内可直接播放"
+                        : "部分剧集可能需要在其他播放器中打开"
+                ))
             }
         }
-        // 每条 MediaSource 一个线路，提供「原画直连」与「兼容转码」两种地址。
-        let sources = EmbyValue.array(dict, "MediaSources") ?? []
-        let mediaSourceID = (sources.first as? [String: Any])?["Id"] as? String
-        lines.append(contentsOf: playbackLines(for: vodID, mediaSourceID: mediaSourceID, credential: credential))
+        // 每个 MediaSource 是一条独立线路（同一部片的 4K / 1080P / 不同压制版本）。
+        // 极影视不会返回转码地址，只给原始文件，所以线路里附上真实编码信息，
+        // 让界面能明确告诉用户「这个格式 App 内播不了，请用 Infuse / VLC 打开」。
+        let sources = (EmbyValue.array(dict, "MediaSources") ?? []).compactMap { $0 as? [String: Any] }
+        lines.append(contentsOf: await playbackLines(for: vodID, sources: sources, credential: credential))
         guard !lines.isEmpty else {
             throw GuanXingError.empty("Emby 没有返回可播放的媒体文件")
         }
@@ -305,11 +318,23 @@ public struct EmbyClient: Sendable {
         let name = EmbyValue.string(dict["Name"]) ?? "未命名"
         let genres = EmbyValue.strings(dict["Genres"]).prefix(2).joined(separator: " ")
         let type = EmbyValue.string(dict["Type"]) ?? ""
+        let mediaSource = (EmbyValue.array(dict, "MediaSources") ?? [])
+            .compactMap { $0 as? [String: Any] }.first
+        let format = mediaSource.map { MediaFormatDetector.detect($0) }
         let remarks: String?
         switch type {
-        case "Series": remarks = "剧集"
-        case "Movie": remarks = EmbyValue.string(dict["Container"])
-        default: remarks = nil
+        case "Series":
+            remarks = "剧集"
+        case "Movie":
+            // 海报角标直接标出清晰度与容器，一眼就知道哪些是 4K MKV
+            let parts = [format?.quality, format?.container.uppercased()]
+                .compactMap { value -> String? in
+                    guard let value, !value.isEmpty else { return nil }
+                    return value
+                }
+            remarks = parts.isEmpty ? nil : parts.joined(separator: " ")
+        default:
+            remarks = nil
         }
         let score = EmbyValue.double(dict["CommunityRating"]).flatMap { $0 > 0 ? String(format: "%.1f", $0) : nil }
         return VodItem(
@@ -349,37 +374,109 @@ public struct EmbyClient: Sendable {
         return urlString(path: path, query: query)
     }
 
-    private func playbackLines(for itemID: String, mediaSourceID: String?, credential: EmbyCredential) -> [PlayLine] {
-        var direct: [(String, String)] = [
-            ("Static", "true"),
-            ("api_key", credential.token),
-            ("DeviceId", binding.deviceID),
-            ("PlaySessionId", UUID().uuidString)
-        ]
-        var hls: [(String, String)] = [
+    /// 每个 MediaSource 生成一条独立线路（同片的 4K / 1080P / 不同压制版本都能切换）。
+    /// 极影视没有服务端转码，只给原始文件，所以线路里附带真实编码信息，
+    /// 界面据此提示「App 内播不了，请用 Infuse / VLC 打开」。
+    private func playbackLines(
+        for itemID: String,
+        sources: [[String: Any]],
+        credential: EmbyCredential
+    ) async -> [PlayLine] {
+        let resolved: [[String: Any]] = sources.isEmpty ? [["Id": ""]] : sources
+        var lines: [PlayLine] = []
+
+        // 标准 Emby / Jellyfin 才有 HLS 服务端转码；极影视对 master.m3u8 返回 404。
+        // 探测一次并按服务器缓存，避免把一条注定失败的线路摆在第一位。
+        let canTranscode = await supportsTranscoding(itemID: itemID, credential: credential)
+        if canTranscode {
+            let hlsURL = urlString(path: "/Videos/\(itemID)/master.m3u8", query: [
+                ("api_key", credential.token),
+                ("DeviceId", binding.deviceID),
+                ("VideoCodec", "h264"),
+                ("AudioCodec", "aac,mp3"),
+                ("MaxWidth", "1920"),
+                ("PlaySessionId", UUID().uuidString)
+            ])
+            lines.append(PlayLine(
+                name: "兼容转码 · HLS",
+                episodes: [Episode(name: "H.264 / AAC", url: hlsURL)],
+                badge: "H.264 · AAC",
+                note: "服务器实时转码，兼容性最好，App 内可直接播放"
+            ))
+        }
+
+        for (index, source) in resolved.enumerated() {
+            let info = MediaFormatDetector.detect(source)
+            let sourceID = source["Id"] as? String ?? ""
+            var query: [(String, String)] = [
+                ("Static", "true"),
+                ("api_key", credential.token),
+                ("DeviceId", binding.deviceID),
+                ("PlaySessionId", UUID().uuidString)
+            ]
+            if !sourceID.isEmpty { query.append(("MediaSourceId", sourceID)) }
+            let directURL = urlString(path: "/Videos/\(itemID)/stream", query: query)
+
+            let prefix = resolved.count > 1 ? "版本 \(index + 1)" : "原画"
+            let name = [prefix, info.quality].filter { !$0.isEmpty }.joined(separator: " · ")
+            var episodes: [Episode] = [
+                Episode(name: "原画直连", url: directURL, media: info)
+            ]
+            if canTranscode {
+                // /original 在极影视上是 404，只在标准 Emby 上作为备用地址提供
+                episodes.append(Episode(
+                    name: "备用直连",
+                    url: urlString(path: "/Videos/\(itemID)/original", query: query),
+                    media: info
+                ))
+            }
+            lines.append(PlayLine(
+                name: name,
+                episodes: episodes,
+                badge: info.badge,
+                note: info.isNativePlayable
+                    ? "iOS 原生播放器可直接播放"
+                    : "iOS 无法直解，建议用其他播放器打开"
+            ))
+        }
+
+        guard !canTranscode else { return lines }
+        // 没有转码线路时，把能直解的版本排前面，减少一进播放器就失败的概率
+        return lines.sorted { lhs, rhs in
+            let l = lhs.episodes.first?.media?.isNativePlayable ?? false
+            let r = rhs.episodes.first?.media?.isNativePlayable ?? false
+            return (l ? 0 : 1) < (r ? 0 : 1)
+        }
+    }
+
+    /// 探测服务器是否真的支持 HLS 转码。极影视返回 404，标准 Emby 返回 #EXTM3U。
+    /// 结果按服务器地址缓存，同一会话只探测一次。
+    private func supportsTranscoding(itemID: String, credential: EmbyCredential) async -> Bool {
+        let key = normalizedBase()
+        if let cached = await EmbySessionCache.shared.transcoding(for: key) { return cached }
+        let urlString = urlString(path: "/Videos/\(itemID)/master.m3u8", query: [
             ("api_key", credential.token),
             ("DeviceId", binding.deviceID),
             ("VideoCodec", "h264"),
-            ("AudioCodec", "aac,mp3"),
+            ("AudioCodec", "aac"),
             ("MaxWidth", "1920"),
             ("PlaySessionId", UUID().uuidString)
-        ]
-        if let mediaSourceID, !mediaSourceID.isEmpty {
-            direct.append(("MediaSourceId", mediaSourceID))
-            hls.append(("MediaSourceId", mediaSourceID))
+        ])
+        var supported = false
+        if let url = URL(string: urlString) {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 3
+            request.setValue(GuanXingHTTP.userAgent, forHTTPHeaderField: "User-Agent")
+            if let (data, response) = try? await URLSession.shared.data(for: request),
+               let http = response as? HTTPURLResponse,
+               (200..<300).contains(http.statusCode),
+               let head = String(data: data.prefix(512), encoding: .utf8),
+               head.contains("#EXTM3U") {
+                supported = true
+            }
         }
-        let directURL = urlString(path: "/Videos/\(itemID)/stream", query: direct)
-        let originalURL = urlString(path: "/Videos/\(itemID)/original", query: direct)
-        let hlsURL = urlString(path: "/Videos/\(itemID)/master.m3u8", query: hls)
-
-        let directLine = PlayLine(name: "原画直连", episodes: [
-            Episode(name: "原始文件", url: directURL),
-            Episode(name: "原始文件（备用）", url: originalURL)
-        ])
-        let transcodeLine = PlayLine(name: "兼容转码", episodes: [
-            Episode(name: "HLS 转码", url: hlsURL)
-        ])
-        return binding.preferTranscode ? [transcodeLine, directLine] : [directLine, transcodeLine]
+        await EmbySessionCache.shared.setTranscoding(supported, for: key)
+        return supported
     }
 
     private func fetchEpisodes(seriesID: String, credential: EmbyCredential) async throws -> [Episode] {
@@ -404,14 +501,21 @@ public struct EmbyClient: Sendable {
             let index = EmbyValue.int(dict["IndexNumber"]) ?? (output.count + 1)
             let title = EmbyValue.string(dict["Name"]) ?? "第 \(index) 集"
             let label = "S\(String(format: "%02d", season))E\(String(format: "%02d", index)) · \(title)"
-            let sourceID = (EmbyValue.array(dict, "MediaSources")?.first as? [String: Any])?["Id"] as? String
+            let mediaDict = (EmbyValue.array(dict, "MediaSources") ?? [])
+                .compactMap { $0 as? [String: Any] }.first
+            let info = mediaDict.map { MediaFormatDetector.detect($0) }
+            let sourceID = mediaDict?["Id"] as? String
             var query: [(String, String)] = [
                 ("Static", "true"),
                 ("api_key", credential.token),
                 ("DeviceId", binding.deviceID)
             ]
             if let sourceID { query.append(("MediaSourceId", sourceID)) }
-            output.append(Episode(name: label, url: urlString(path: "/Videos/\(id)/stream", query: query)))
+            output.append(Episode(
+                name: label,
+                url: urlString(path: "/Videos/\(id)/stream", query: query),
+                media: info
+            ))
         }
         return output
     }

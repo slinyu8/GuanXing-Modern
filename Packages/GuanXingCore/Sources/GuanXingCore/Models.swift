@@ -162,10 +162,14 @@ public struct Episode: Codable, Hashable, Identifiable, Sendable {
     public var id: String { "\(name)|\(url)" }
     public var name: String
     public var url: String
+    /// 本地媒体库（NAS）附带的编码信息；采集站源为 nil。
+    /// 播放器据此判断 iOS 能否直解，并给出「用其他播放器打开」的入口。
+    public var media: MediaFormatInfo?
 
-    public init(name: String, url: String) {
+    public init(name: String, url: String, media: MediaFormatInfo? = nil) {
         self.name = name
         self.url = url
+        self.media = media
     }
 }
 
@@ -173,10 +177,21 @@ public struct PlayLine: Codable, Hashable, Identifiable, Sendable {
     public var id: String { name }
     public var name: String
     public var episodes: [Episode]
+    /// 线路右上角短徽标（例如「MKV · H.265」）
+    public var badge: String?
+    /// 线路说明（例如「建议用 Infuse 打开」）
+    public var note: String?
 
-    public init(name: String, episodes: [Episode]) {
+    public init(
+        name: String,
+        episodes: [Episode],
+        badge: String? = nil,
+        note: String? = nil
+    ) {
         self.name = name
         self.episodes = episodes
+        self.badge = badge
+        self.note = note
     }
 }
 

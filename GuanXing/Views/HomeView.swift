@@ -195,12 +195,30 @@ struct HomeView: View {
                             .frame(width: GXLayout.contentWidth, height: 248)
                             .overlay { RemoteImage(url: item.pic, title: item.name) }
                         LinearGradient(
-                            colors: [.clear, GXTheme.background.opacity(0.86), GXTheme.background],
+                            colors: [.black.opacity(0.30), .clear],
+                            startPoint: .top,
+                            endPoint: .center
+                        )
+                        .allowsHitTesting(false)
+                        LinearGradient(
+                            colors: [.clear, GXTheme.background.opacity(0.88), GXTheme.background],
                             startPoint: .center,
                             endPoint: .bottom
                         )
-                        VStack(alignment: .leading, spacing: 8) {
-                            Pill(text: item.sourceName.uppercased(), tint: GXTheme.gold)
+                        .allowsHitTesting(false)
+                        VStack(alignment: .leading, spacing: 9) {
+                            HStack(spacing: 7) {
+                                Text("今日推荐")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(GXTheme.accent, in: Capsule())
+                                Text(item.sourceName)
+                                    .font(.caption2)
+                                    .foregroundStyle(.white.opacity(0.72))
+                                    .lineLimit(1)
+                            }
                             Text(item.name)
                                 .font(.system(size: 26, weight: .bold))
                                 .foregroundStyle(.white)
@@ -272,19 +290,27 @@ struct HomeView: View {
     }
 
     private func statCard(value: String, label: String, icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon)
-                .font(.caption)
-                .foregroundStyle(GXTheme.gold)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(GXTheme.gold)
+                    .frame(width: 26, height: 26)
+                    .background(
+                        GXTheme.gold.opacity(0.14),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                Spacer(minLength: 0)
+            }
             Text(value)
-                .font(.system(size: 21, weight: .semibold))
+                .font(.system(size: 24, weight: .bold).monospacedDigit())
                 .foregroundStyle(.white)
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(GXTheme.secondaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .gxCard(padding: 13, radius: 15)
+        .gxCard(padding: 13, radius: 16)
     }
 
     private var categoryStrip: some View {

@@ -295,15 +295,16 @@ struct PosterCard: View {
                     }
                 }
             Text(item.name)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.94))
                 .lineLimit(2)
+                .lineSpacing(2)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if showSource {
                 Text(item.sourceName)
-                    .font(.caption2)
-                    .foregroundStyle(GXTheme.secondaryText)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(GXTheme.secondaryText.opacity(0.8))
                     .lineLimit(1)
             }
         }
@@ -313,9 +314,24 @@ struct PosterCard: View {
     private var poster: some View {
         // 明确宽高：不再依赖 Color.clear + aspectRatio 的隐式布局。
         let resolved = width ?? GXLayout.posterWidth
+        let height = resolved / ratio
         return RemoteImage(url: item.pic, title: item.name)
-            .frame(width: resolved, height: resolved / ratio)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(width: resolved, height: height)
+            .overlay(alignment: .bottom) {
+                // 底部压暗一层，角标文字在浅色海报上也看得清
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.58)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+                .frame(maxWidth: .infinity, height: height * 0.42)
+                .allowsHitTesting(false)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
+            )
     }
 }
 

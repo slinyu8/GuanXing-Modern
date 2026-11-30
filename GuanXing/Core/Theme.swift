@@ -52,6 +52,7 @@ struct GXCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .stroke(GXTheme.stroke, lineWidth: 1)
             )
+            .shadow(color: .black.opacity(0.20), radius: 14, x: 0, y: 6)
     }
 }
 
@@ -72,10 +73,14 @@ struct SectionHeader: View {
     var action: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .center, spacing: 10) {
+            // 左侧强调竖条：让分区层级一眼可辨，替代纯文字堆砌
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(GXTheme.accent)
+                .frame(width: 3, height: subtitle == nil ? 20 : 26)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 21, weight: .bold))
+                    .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(.white)
                 if let subtitle {
                     Text(subtitle)
@@ -83,10 +88,10 @@ struct SectionHeader: View {
                         .foregroundStyle(GXTheme.secondaryText)
                 }
             }
-            Spacer()
+            Spacer(minLength: 6)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(GXTheme.accent)
             }
         }

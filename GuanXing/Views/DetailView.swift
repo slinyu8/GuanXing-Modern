@@ -50,6 +50,8 @@ struct DetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     @State private var model = DetailModel()
+    @State private var showExternalMenu = false
+    @State private var externalMessage: String?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -106,6 +108,53 @@ struct DetailView: View {
         .task {
             await model.load(item: item, app: app)
         }
+        .confirmationDialog("用其他播放器打开", isPresented: $showExternalMenu, titleVisibility: .visible) {
+            Button("Infuse（推荐 4K HDR）") { openExternal(.infuse) }
+            Button("VLC") { openExternal(.vlc) }
+            Button("nPlayer") { openExternal(.nplayer) }
+            Button("系统分享 / 其他 App") { openExternal(.share) }
+            Button("复制直链") { copyExternalURL() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("极影视只输出原始文件，MKV / H.265 / DTS 需要由支持软解的播放器播放。")
+        }
+        .alert(
+            "提示",
+            isPresented: Binding(
+                get: { externalMessage != nil },
+                set: { if !$0 { externalMessage = nil } }
+            )
+        ) {
+            Button("好", role: .cancel) { externalMessage = nil }
+        } message: {
+            Text(externalMessage ?? "")
+        }
+    }
+
+    @MainActor
+    private func currentPlayURL() -> String? {
+        guard let line = model.line, line.episodes.indices.contains(model.episodeIndex) else { return nil }
+        return line.episodes[model.episodeIndex].url
+    }
+
+    @MainActor
+    private func openExternal(_ app: ExternalPlayerApp) {
+        guard let url = currentPlayURL(), !url.isEmpty else {
+            externalMessage = "这部片还没有可用的播放地址"
+            return
+        }
+        if let error = ExternalPlayer.open(app, urlString: url) {
+            externalMessage = error
+        } else if app != .share {
+            externalMessage = "正在用 \(app.displayName) 打开…（首次使用可能需要在该 App 里确认一次）"
+        }
+    }
+
+    @MainActor
+    private func copyExternalURL() {
+        guard let url = currentPlayURL() else { return }
+        ExternalPlayer.copyToPasteboard(url)
+        externalMessage = "直链已复制，可粘贴到任意播放器。"
     }
 
     private var backdrop: some View {
@@ -171,6 +220,19 @@ struct DetailView: View {
             .disabled(model.detail?.lines.isEmpty ?? true)
 
             Button {
+                showExternalMenu = true
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(GXTheme.comet)
+                    .frame(width: 46, height: 46)
+                    .background(GXTheme.surface, in: Circle())
+                    .overlay(Circle().stroke(GXTheme.stroke, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(model.detail?.lines.isEmpty ?? true)
+
+            Button {
                 app.toggleFavorite(item)
             } label: {
                 Image(systemName: app.isFavorite(item) ? "star.fill" : "star")
@@ -218,27 +280,60 @@ struct DetailView: View {
     }
 
     private func linePicker(_ detail: VodDetail) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "播放线路", subtitle: "线路不可用时可以换一条")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(detail.lines.indices, id: \.self) { index in
-                        Button {
-                            model.selectedLine = index
-                            model.episodeIndex = 0
-                        } label: {
-                            HStack(spacing: 5) {
-                                if index == 0 { Image(systemName: "bolt.fill").font(.caption2) }
-                                Text(detail.lines[index].name)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(
+                title: "播放线路",
+                subtitle: "共 \(detail.lines.count) 条 · 进入播放器后也能随时切换"
+            )
+            VStack(spacing: 8) {
+                ForEach(detail.lines.indices, id: \.self) { index in
+                    let line = detail.lines[index]
+                    let selected = index == model.selectedLine
+                    let media = line.episodes.first?.media
+                    let native = media?.isNativePlayable ?? true
+                    Button {
+                        model.selectedLine = index
+                        model.episodeIndex = 0
+                    } label: {
+                        HStack(alignment: .top, spacing: 11) {
+                            Image(systemName: native ? "play.circle.fill" : "arrow.up.right.square.fill")
+                                .font(.system(size: 17))
+                                .foregroundStyle(native ? GXTheme.success : GXTheme.gold)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(line.name)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                if let badge = line.badge, !badge.isEmpty {
+                                    Text(badge)
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(native ? GXTheme.success : GXTheme.gold)
+                                }
+                                if let note = line.note, !note.isEmpty {
+                                    Text(note)
+                                        .font(.caption2)
+                                        .foregroundStyle(GXTheme.secondaryText)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Text("\(line.episodes.count) 个播放地址")
+                                    .font(.caption2)
+                                    .foregroundStyle(GXTheme.secondaryText.opacity(0.7))
                             }
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(model.selectedLine == index ? Color.black.opacity(0.84) : .white.opacity(0.8))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(model.selectedLine == index ? GXTheme.gold : GXTheme.surface, in: Capsule())
+                            Spacer(minLength: 4)
+                            if selected {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(GXTheme.gold)
+                            }
                         }
-                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(13)
+                        .background(GXTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(selected ? GXTheme.gold.opacity(0.65) : GXTheme.stroke, lineWidth: 1)
+                        )
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }

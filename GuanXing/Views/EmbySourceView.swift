@@ -201,21 +201,19 @@ struct EmbySourceView: View {
     }
 
     private var playbackSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 11) {
             sectionTitle("播放方式", icon: "play.rectangle")
-            Toggle(isOn: $preferTranscode) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("优先 HLS 兼容转码")
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-                    Text("MKV / HEVC / 老片源更可能播得动，但会占用 NAS 的转码性能。关闭时默认原画直连。")
-                        .font(.caption2)
-                        .foregroundStyle(GXTheme.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: "info.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(GXTheme.comet)
+                Text("极空间极影视只输出原始文件，不提供服务端转码。App 会自动识别编码：MP4 / H.264 / AAC 直接在 App 内播放；4K MKV / H.265 / DTS 会标出格式，并支持一键交给 Infuse、VLC、nPlayer 播放。")
+                    .font(.caption2)
+                    .foregroundStyle(GXTheme.secondaryText)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .tint(GXTheme.gold)
-            Text("详情页里始终同时提供「原画直连」和「兼容转码」两条线路，可随时切换。")
+            Text("若接入的是标准 Emby / Jellyfin，App 会额外提供服务器转码的 HLS 线路。")
                 .font(.caption2)
                 .foregroundStyle(GXTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -359,7 +357,7 @@ struct EmbySourceView: View {
         app.setImportAlert(
             title: "媒体库已接入",
             message: "「\(source.name)」已加入点播源，并设为首页默认片源。",
-            detail: "在首页「我的片源」里可以随时切回在线采集源；详情页提供原画直连 / 兼容转码两条线路。"
+            detail: "在首页「我的片源」里可随时切回在线采集源；播放器内可随时切换线路，4K MKV / H.265 建议用其他播放器打开。"
         )
         dismiss()
     }
