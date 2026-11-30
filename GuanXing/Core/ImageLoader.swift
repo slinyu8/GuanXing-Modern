@@ -324,7 +324,7 @@ struct PosterCard: View {
                     startPoint: .center,
                     endPoint: .bottom
                 )
-                .frame(maxWidth: .infinity, height: height * 0.42)
+                .frame(width: resolved, height: height * 0.42)
                 .allowsHitTesting(false)
             }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
