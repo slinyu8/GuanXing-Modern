@@ -40,6 +40,38 @@ final class AppModel {
         sources.filter { $0.isEnabled && !$0.isAdult }
     }
 
+    /// 已配置的本地 NAS / Emby 媒体库。
+    var embySources: [VodSource] {
+        sources.filter { $0.emby != nil }
+    }
+
+    /// 新增或覆盖一个 Emby / 极空间 NAS 媒体库源，并放到列表最前面方便切换。
+    /// - Returns: 落盘后的源，供界面立刻选中。
+    @discardableResult
+    func upsertEmbySource(name: String, binding: EmbyBinding) -> VodSource {
+        let base = EmbyBindingNormalizer.baseURL(binding.baseURL)
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayName = trimmedName.isEmpty ? "家庭媒体库" : trimmedName
+        var normalized = binding
+        normalized.baseURL = base
+        let id = StableID.make("emby", base + "|" + (binding.userID.isEmpty ? binding.username : binding.userID))
+        let source = VodSource(
+            id: id,
+            name: displayName,
+            api: base,
+            origin: .manual,
+            emby: normalized
+        )
+        sources.removeAll { $0.id == id }
+        sources.insert(source, at: 0)
+        save()
+        return source
+    }
+
+    func deleteEmbySource(_ source: VodSource) {
+        deleteSource(source)
+    }
+
     var enabledLiveSources: [LiveSource] {
         liveSources.filter(\.isEnabled)
     }
@@ -180,8 +212,9 @@ final class AppModel {
         sources[index].name = trimmedName.isEmpty ? URLNormalizer.host(of: normalized) : trimmedName
         sources[index].api = normalized
         sources[index].detailURL = URLNormalizer.normalized(detail)
-        // 手动改成别的地址后，原来的私有协议绑定就不再适用
+        // 手动改成别的地址后，原来的私有协议绑定 / 媒体库配置就不再适用
         sources[index].spider = nil
+        sources[index].emby = nil
         save()
     }
 

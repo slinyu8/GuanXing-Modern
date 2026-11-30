@@ -113,8 +113,8 @@ struct DetailView: View {
             // 同上：竖版海报 .fill 会纵向溢出，clipped 只裁画面不裁命中区，
             // 溢出的部分会盖住导航栏的返回按钮。改用定尺寸容器承载图片。
             Color.clear
-                .frame(height: 300)
-                .overlay { RemoteImage(url: item.pic) }
+                .frame(width: GXLayout.screenWidth, height: 300)
+                .overlay { RemoteImage(url: item.pic, title: item.name) }
                 .clipped()
                 .blur(radius: 1.2)
                 .overlay(Color.black.opacity(0.18))

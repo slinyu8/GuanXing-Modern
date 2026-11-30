@@ -18,6 +18,10 @@ public struct VodSource: Codable, Hashable, Identifiable, Sendable {
     public var headers: [String: String]
     /// 需要专用协议的源（APP 采集 / 规则 DSL）在这里挂一份解析配置。
     public var spider: SpiderBinding?
+    /// Emby / Jellyfin 本地媒体库源（极空间 NAS 等）。
+    /// 非空时 SourceClient 会走 EmbyClient，而不是采集站 CMS 接口。
+    /// 用可选类型是为了兼容旧版本已落盘的数据（缺少该键时自动为 nil）。
+    public var emby: EmbyBinding?
     public var createdAt: Date
 
     public init(
@@ -31,6 +35,7 @@ public struct VodSource: Codable, Hashable, Identifiable, Sendable {
         isSearchable: Bool = true,
         headers: [String: String] = [:],
         spider: SpiderBinding? = nil,
+        emby: EmbyBinding? = nil,
         createdAt: Date = Date()
     ) {
         self.id = id
@@ -43,6 +48,7 @@ public struct VodSource: Codable, Hashable, Identifiable, Sendable {
         self.isSearchable = isSearchable
         self.headers = headers
         self.spider = spider
+        self.emby = emby
         self.createdAt = createdAt
     }
 

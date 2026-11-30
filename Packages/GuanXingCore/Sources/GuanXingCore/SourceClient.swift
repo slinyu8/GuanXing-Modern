@@ -13,6 +13,7 @@ public struct SourceClient: Sendable {
     }
 
     public var engineName: String {
+        if source.emby != nil { return "Emby 媒体库" }
         guard let spider = source.spider else { return "CMS" }
         switch spider.kind {
         case .rule: return "规则 Spider"
@@ -21,7 +22,16 @@ public struct SourceClient: Sendable {
         }
     }
 
+    private func embyClient() throws -> EmbyClient {
+        try EmbyClient(source: source, timeout: timeout)
+    }
+
+    public func embyLibraries() async throws -> [EmbyLibrary] {
+        try await embyClient().libraries()
+    }
+
     public func categories() async throws -> [VodCategory] {
+        if source.emby != nil { return try await embyClient().categories() }
         if let spider = source.spider {
             switch spider.kind {
             case .rule:
@@ -35,6 +45,7 @@ public struct SourceClient: Sendable {
     }
 
     public func latest(page: Int = 1) async throws -> VodPage {
+        if source.emby != nil { return try await embyClient().latest(page: page) }
         if let spider = source.spider {
             switch spider.kind {
             case .rule:
@@ -48,6 +59,7 @@ public struct SourceClient: Sendable {
     }
 
     public func list(typeID: String?, page: Int = 1) async throws -> VodPage {
+        if source.emby != nil { return try await embyClient().list(typeID: typeID, page: page) }
         if let spider = source.spider {
             switch spider.kind {
             case .rule:
@@ -62,6 +74,7 @@ public struct SourceClient: Sendable {
     }
 
     public func search(keyword: String, page: Int = 1) async throws -> [VodItem] {
+        if source.emby != nil { return try await embyClient().search(keyword: keyword, page: page) }
         if let spider = source.spider {
             switch spider.kind {
             case .rule:
@@ -75,6 +88,7 @@ public struct SourceClient: Sendable {
     }
 
     public func detail(vodID: String, link: String? = nil) async throws -> VodDetail {
+        if source.emby != nil { return try await embyClient().detail(vodID: vodID) }
         if let spider = source.spider {
             switch spider.kind {
             case .rule:

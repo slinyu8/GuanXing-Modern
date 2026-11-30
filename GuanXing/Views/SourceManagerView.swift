@@ -16,11 +16,14 @@ struct SourceManagerView: View {
     @State private var editAPI = ""
     @State private var editDetail = ""
     @State private var showRestoreDeletedConfirm = false
+    @State private var showAddEmby = false
+    @State private var editingEmby: VodSource?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 summary
+                nasCard
                 Picker("类型", selection: $tab) {
                     Text("点播源").tag(0)
                     Text("直播源").tag(1)
@@ -68,6 +71,16 @@ struct SourceManagerView: View {
                 .presentationDetents([.medium, .large])
                 .presentationBackground(GXTheme.background)
         }
+        .sheet(isPresented: $showAddEmby) {
+            EmbySourceView(existing: nil)
+                .presentationDetents([.large])
+                .presentationBackground(GXTheme.background)
+        }
+        .sheet(item: $editingEmby) { source in
+            EmbySourceView(existing: source)
+                .presentationDetents([.large])
+                .presentationBackground(GXTheme.background)
+        }
         .confirmationDialog("把之前删掉的内置源全部找回来？", isPresented: $showRestoreDeletedConfirm, titleVisibility: .visible) {
             Button("恢复全部内置源") {
                 let result = app.restoreBuiltinSources(includeDeleted: true)
@@ -81,6 +94,69 @@ struct SourceManagerView: View {
         } message: {
             Text("内置源可以随时删除、改名或换成其他接口；这里会把它们恢复成官方目录的样子。")
         }
+    }
+
+    private var nasCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "externaldrive.connected.to.line.below")
+                    .font(.title3)
+                    .foregroundStyle(GXTheme.gold)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("本地媒体库 · NAS")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                    Text("接入极空间 NAS 的 Emby 媒体库，片单与封面直接进入首页")
+                        .font(.caption2)
+                        .foregroundStyle(GXTheme.secondaryText)
+                }
+                Spacer(minLength: 4)
+            }
+
+            if !app.embySources.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(app.embySources) { source in
+                        Button {
+                            editingEmby = source
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(source.isEnabled ? GXTheme.success : GXTheme.secondaryText)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(source.name)
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                    Text(source.host)
+                                        .font(.caption2)
+                                        .foregroundStyle(GXTheme.secondaryText)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Text("编辑")
+                                    .font(.caption2)
+                                    .foregroundStyle(GXTheme.gold)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(GXTheme.secondaryText)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Button {
+                showAddEmby = true
+            } label: {
+                Label(app.embySources.isEmpty ? "添加 Emby / 极空间 NAS" : "再添加一台服务器", systemImage: "plus.circle")
+            }
+            .buttonStyle(GXSecondaryButtonStyle())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .gxCard(padding: 16)
     }
 
     private var summary: some View {
@@ -184,7 +260,9 @@ struct SourceManagerView: View {
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
-                                if source.origin == .builtin {
+                                if source.emby != nil {
+                                    Pill(text: "NAS")
+                                } else if source.origin == .builtin {
                                     Pill(text: app.isBuiltinSourceModified(source) ? "已换" : "内置")
                                 }
                             }
@@ -247,6 +325,11 @@ struct SourceManagerView: View {
     }
 
     private func beginEdit(_ source: VodSource) {
+        // 媒体库源有自己的配置页，走通用「换地址」表单会把 emby 配置抹掉。
+        if source.emby != nil {
+            editingEmby = source
+            return
+        }
         editing = source
         editName = source.name
         editAPI = source.api

@@ -76,12 +76,12 @@ struct LibraryView: View {
                 message: "在详情页点亮星标，想看的片就会出现在这里。"
             )
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 168), spacing: 10)], spacing: 18) {
+            LazyVGrid(columns: GXLayout.posterColumnsSpec, spacing: 18) {
                 ForEach(app.favorites) { favorite in
                     Button {
                         router.push(.detail(favorite.item))
                     } label: {
-                        PosterCard(item: favorite.item)
+                        PosterCard(item: favorite.item, width: GXLayout.posterWidth)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -112,7 +112,7 @@ struct LibraryView: View {
                         router.push(.resume(entry))
                     } label: {
                         HStack(spacing: 12) {
-                            RemoteImage(url: entry.item.pic)
+                            RemoteImage(url: entry.item.pic, title: entry.item.name)
                                 .frame(width: 58, height: 82)
                                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                             VStack(alignment: .leading, spacing: 5) {

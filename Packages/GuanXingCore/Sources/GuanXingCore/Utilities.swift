@@ -94,7 +94,14 @@ public enum URLNormalizer {
         if lower.hasPrefix("data:video/") { return true }
         let path = lower.split(separator: "?", maxSplits: 1).first.map(String.init) ?? lower
         let extensions = [".m3u8", ".mp4", ".m4v", ".mov", ".ts", ".webm", ".flv", ".mkv"]
-        return extensions.contains { path.hasSuffix($0) }
+        if extensions.contains(where: { path.hasSuffix($0) }) { return true }
+        // Emby / Jellyfin 的直连与转码端点没有扩展名后缀，
+        // 不能被当成网页去抓 m3u8（否则会把整部电影下载成文本）。
+        if path.contains("/videos/") {
+            let embyEndpoints = ["/stream", "/original", "/master.m3u8", "/main.m3u8"]
+            if embyEndpoints.contains(where: { path.hasSuffix($0) }) { return true }
+        }
+        return false
     }
 }
 

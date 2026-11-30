@@ -192,8 +192,8 @@ struct HomeView: View {
                         // .clipped() 只裁画面不裁命中区，溢出的部分会盖到上面的
                         // header，把「搜索」按钮的点击吞掉（点搜索反而进了详情页）。
                         Color.clear
-                            .frame(height: 248)
-                            .overlay { RemoteImage(url: item.pic) }
+                            .frame(width: GXLayout.contentWidth, height: 248)
+                            .overlay { RemoteImage(url: item.pic, title: item.name) }
                         LinearGradient(
                             colors: [.clear, GXTheme.background.opacity(0.86), GXTheme.background],
                             startPoint: .center,
@@ -351,14 +351,14 @@ struct HomeView: View {
 
     private func posterGrid(_ items: [VodItem]) -> some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 104, maximum: 168), spacing: 10)],
+            columns: GXLayout.posterColumnsSpec,
             spacing: 18
         ) {
             ForEach(items) { item in
                 Button {
                     router.push(.detail(item))
                 } label: {
-                    PosterCard(item: item)
+                    PosterCard(item: item, width: GXLayout.posterWidth)
                 }
                 .buttonStyle(.plain)
             }

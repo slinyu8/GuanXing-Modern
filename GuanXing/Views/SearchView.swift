@@ -305,7 +305,7 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Color.clear
                     .frame(width: 132, height: 78)
-                    .overlay { RemoteImage(url: entry.item.pic) }
+                    .overlay { RemoteImage(url: entry.item.pic, title: entry.item.name) }
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "play.circle.fill")
@@ -488,14 +488,14 @@ struct SearchView: View {
                     groupedResults
                 } else {
                     LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 104, maximum: 168), spacing: 10)],
+                        columns: GXLayout.posterColumnsSpec,
                         spacing: 18
                     ) {
                         ForEach(model.filteredItems) { item in
                             Button {
                                 router.push(.detail(item))
                             } label: {
-                                PosterCard(item: item)
+                                PosterCard(item: item, width: GXLayout.posterWidth)
                             }
                             .buttonStyle(.plain)
                         }
@@ -547,7 +547,7 @@ struct SearchView: View {
             }
         } label: {
             HStack(spacing: 12) {
-                RemoteImage(url: group.primary?.pic)
+                RemoteImage(url: group.primary?.pic, title: group.primary?.name)
                     .frame(width: 66, height: 92)
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -649,7 +649,7 @@ struct SearchView: View {
                     .foregroundStyle(GXTheme.secondaryText)
             }
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 104, maximum: 168), spacing: 10)],
+                columns: GXLayout.posterColumnsSpec,
                 spacing: 18
             ) {
                 ForEach(0..<6, id: \.self) { _ in

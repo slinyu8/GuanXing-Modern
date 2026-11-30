@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     @State private var showResetConfirm = false
+    @State private var isCheckingImages = false
 
     var body: some View {
         ScrollView {
@@ -13,6 +14,7 @@ struct SettingsView: View {
                 sourceSection
                 playbackSection(app: app)
                 dataSection
+                diagnosticsSection
                 aboutSection
             }
             .padding(.horizontal, 18)
@@ -86,6 +88,64 @@ struct SettingsView: View {
                 Task { await app.checkAllHealth() }
             }
         }
+    }
+
+    private var diagnosticsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "诊断")
+            actionCard(
+                icon: "photo.badge.plus",
+                title: isCheckingImages ? "正在检测封面…" : "封面自检",
+                subtitle: "从当前片源取真实封面地址，逐个验证能否下载并解码",
+                accent: GXTheme.comet
+            ) {
+                Task { await checkPosters() }
+            }
+            actionCard(
+                icon: "trash.circle",
+                title: "清除图片缓存",
+                subtitle: "封面换源或显示异常时，清掉本机缓存重新拉取",
+                accent: GXTheme.secondaryText
+            ) {
+                Task {
+                    await ImagePipeline.shared.clearCache()
+                    app.setImportAlert(title: "已清除", message: "图片缓存已清空，回到首页下拉刷新即可重新加载封面。")
+                }
+            }
+        }
+    }
+
+    private func checkPosters() async {
+        guard !isCheckingImages else { return }
+        isCheckingImages = true
+        defer { isCheckingImages = false }
+        guard let source = app.enabledSources.first else {
+            app.setImportAlert(title: "无法自检", message: "当前没有启用的点播源。")
+            return
+        }
+        let page = try? await SourceClient(source: source, timeout: 10).latest(page: 1)
+        let urls = Array((page?.items.compactMap(\.pic) ?? []).prefix(3))
+        guard !urls.isEmpty else {
+            app.setImportAlert(
+                title: "封面自检",
+                message: "片源返回了 \(page?.items.count ?? 0) 条影片，但没有附带封面地址。",
+                detail: "这可能是采集站本身没提供图片；可换一个源试试。"
+            )
+            return
+        }
+        var lines: [String] = ["片源：\(source.name)", "取到 \(urls.count) 个封面地址"]
+        for url in urls {
+            let result = await ImagePipeline.shared.probe(url)
+            lines.append("\(result)  \(String(url.prefix(58)))")
+        }
+        let allOK = lines.dropFirst(2).allSatisfy { $0.hasPrefix("✓") }
+        app.setImportAlert(
+            title: allOK ? "封面正常" : "封面加载有异常",
+            message: lines.joined(separator: "\n"),
+            detail: allOK
+                ? "图片链路没问题；如果界面上仍然看不到封面，请下拉刷新首页。"
+                : "常见原因：网络连接受限、图床防盗链、ATS 拦截，或该图床已失效。"
+        )
     }
 
     private func playbackSection(app: AppModel) -> some View {
