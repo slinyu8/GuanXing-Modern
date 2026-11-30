@@ -243,6 +243,7 @@ struct RemoteImage: View {
         }
     }
 
+    @MainActor
     private func load() async {
         image = nil
         failed = false

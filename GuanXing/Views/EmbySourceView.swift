@@ -330,6 +330,7 @@ struct EmbySourceView: View {
         else { selectedLibraries.insert(id) }
     }
 
+    @MainActor
     private func testConnection() async {
         isTesting = true
         statusIsError = false

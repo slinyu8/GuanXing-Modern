@@ -115,6 +115,7 @@ struct SettingsView: View {
         }
     }
 
+    @MainActor
     private func checkPosters() async {
         guard !isCheckingImages else { return }
         isCheckingImages = true
