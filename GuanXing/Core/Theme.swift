@@ -11,9 +11,9 @@ enum GXTheme {
     static let secondaryText = Color(red: 0.68, green: 0.69, blue: 0.72)
 
     // 强调色改为明亮的流媒体红，克制使用
-    static let accent = Color(red: 0.98, green: 0.32, blue: 0.36)
+    static let accent = Color(red: 0.96, green: 0.58, blue: 0.22)
     static let gold = accent
-    static let goldSoft = Color(red: 0.86, green: 0.24, blue: 0.28)
+    static let goldSoft = Color(red: 0.88, green: 0.46, blue: 0.15)
     static let comet = Color(red: 0.36, green: 0.72, blue: 0.98)
     static let success = Color(red: 0.30, green: 0.80, blue: 0.52)
     static let danger = Color(red: 0.98, green: 0.36, blue: 0.38)
@@ -150,7 +150,7 @@ struct GXPrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(.white)
             .padding(.horizontal, 24)
             .padding(.vertical, 13)
-            .background(GXTheme.accent, in: Capsule())
+            .background(GXTheme.gold, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }

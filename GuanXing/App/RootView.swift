@@ -35,23 +35,9 @@ struct RootView: View {
                     }
             }
             .tabItem {
-                Label("发现", systemImage: "sparkles.tv")
+                Label("主页", systemImage: "house.fill")
             }
             .tag(AppRouter.Tab.home)
-
-            NavigationStack(path: Binding(
-                get: { router.searchPath },
-                set: { router.searchPath = $0 }
-            )) {
-                SearchView()
-                    .navigationDestination(for: Route.self) { route in
-                        RouteDestination(route: route)
-                    }
-            }
-            .tabItem {
-                Label("搜索", systemImage: "magnifyingglass")
-            }
-            .tag(AppRouter.Tab.search)
 
             NavigationStack(path: Binding(
                 get: { router.livePath },
@@ -77,7 +63,7 @@ struct RootView: View {
                     }
             }
             .tabItem {
-                Label("片库", systemImage: "bookmark")
+                Label("片库", systemImage: "rectangle.stack")
             }
             .tag(AppRouter.Tab.library)
 
@@ -91,10 +77,13 @@ struct RootView: View {
                     }
             }
             .tabItem {
-                Label("设置", systemImage: "slider.horizontal.3")
+                Label("设置", systemImage: "gearshape")
             }
             .tag(AppRouter.Tab.settings)
         }
+        .tint(GXTheme.gold)
+        .toolbarBackground(GXTheme.background, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
         .onChange(of: router.selectedTab) { _, newValue in
             if selectedTab != newValue { selectedTab = newValue }
         }

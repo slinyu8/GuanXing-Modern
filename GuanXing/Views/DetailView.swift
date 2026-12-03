@@ -57,16 +57,13 @@ struct DetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                backdrop
-                titleBlock
+                mediaHero
                 actionRow
                 if let detail = model.detail {
-                    infoBlock(detail)
+                    if let content = detail.content, !content.isEmpty { synopsis(content) }
+                    if let actor = detail.actor, !actor.isEmpty { castBlock(actor) }
                     linePicker(detail)
                     episodeGrid(detail)
-                    if let content = detail.content, !content.isEmpty {
-                        synopsis(content)
-                    }
                 } else if model.isLoading {
                     loadingBlock
                 } else if let error = model.errorMessage {
@@ -80,7 +77,6 @@ struct DetailView: View {
                     }
                 }
             }
-            .padding(.horizontal, 18)
             .padding(.bottom, 36)
         }
         .scrollIndicators(.hidden)
@@ -88,23 +84,6 @@ struct DetailView: View {
         .ignoresSafeArea(edges: .top)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(item.name)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    app.toggleFavorite(item)
-                    triggerHaptic()
-                } label: {
-                    Image(systemName: app.isFavorite(item) ? "star.fill" : "star")
-                        .foregroundStyle(app.isFavorite(item) ? GXTheme.gold : .white)
-                }
-            }
-        }
         .task {
             await model.load(item: item, app: app)
         }
@@ -157,52 +136,61 @@ struct DetailView: View {
         externalMessage = "直链已复制，可粘贴到任意播放器。"
     }
 
-    private var backdrop: some View {
-        ZStack(alignment: .bottom) {
-            // 同上：竖版海报 .fill 会纵向溢出，clipped 只裁画面不裁命中区，
-            // 溢出的部分会盖住导航栏的返回按钮。改用定尺寸容器承载图片。
-            Color.clear
-                .frame(width: GXLayout.screenWidth, height: 300)
-                .overlay { RemoteImage(url: item.pic, title: item.name) }
-                .clipped()
-                .blur(radius: 1.2)
-                .overlay(Color.black.opacity(0.18))
-            LinearGradient(
-                colors: [.clear, GXTheme.background.opacity(0.55), GXTheme.background],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 220)
+    private var mediaHero: some View {
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottomLeading) {
+                    RemoteImage(url: item.pic, title: item.name)
+                        .frame(width: GXLayout.screenWidth, height: 535).clipped()
+                    LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.12), GXTheme.background], startPoint: .top, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(item.name).font(.system(size: 32, weight: .heavy)).foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.45), radius: 8)
+                        HStack(spacing: 7) {
+                            heroMeta(item.year); heroMeta(item.area); heroMeta(item.typeName)
+                            if let score = item.score, !score.isEmpty, score != "0.0" { heroMeta("★ \(score)", gold: true) }
+                            heroMeta(item.sourceName)
+                        }
+                        if !item.displayMeta.isEmpty {
+                            Text(item.displayMeta).font(.caption).foregroundStyle(.white.opacity(0.65))
+                        }
+                    }.padding(.horizontal, 20).padding(.bottom, 26)
+                }
+            }
+            .frame(width: GXLayout.screenWidth, height: 535)
+            HStack(spacing: 14) {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 18, weight: .bold))
+                        .frame(width: 38, height: 38).foregroundStyle(.white)
+                        .background(.black.opacity(0.28), in: Circle())
+                }.buttonStyle(.plain)
+                Spacer()
+                Button { router.push(.sourceManager) } label: {
+                    Image(systemName: "shippingbox").font(.system(size: 15, weight: .semibold))
+                        .frame(width: 38, height: 38).foregroundStyle(.white)
+                        .background(.black.opacity(0.28), in: Circle())
+                }.buttonStyle(.plain)
+                Button { showExternalMenu = true } label: {
+                    Image(systemName: "arrow.down.to.line").font(.system(size: 15, weight: .semibold))
+                        .frame(width: 38, height: 38).foregroundStyle(.white)
+                        .background(.black.opacity(0.28), in: Circle())
+                }.buttonStyle(.plain)
+                Button { app.toggleFavorite(item) } label: {
+                    Image(systemName: app.isFavorite(item) ? "heart.fill" : "heart").font(.system(size: 16, weight: .semibold))
+                        .frame(width: 38, height: 38).foregroundStyle(app.isFavorite(item) ? GXTheme.gold : .white)
+                        .background(.black.opacity(0.28), in: Circle())
+                }.buttonStyle(.plain)
+            }.padding(.horizontal, 18).padding(.top, 8)
         }
-        .frame(height: 300)
+        .frame(width: GXLayout.screenWidth, height: 535, alignment: .top)
         .padding(.horizontal, -18)
     }
 
-    private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(item.name)
-                .font(.system(size: 27, weight: .bold))
-                .foregroundStyle(.white)
-            HStack(spacing: 8) {
-                Pill(text: item.sourceName)
-                if let remarks = item.remarks, !remarks.isEmpty {
-                    Pill(text: remarks, tint: GXTheme.comet)
-                }
-                if let score = item.score, !score.isEmpty, score != "0.0" {
-                    HStack(spacing: 3) {
-                        Image(systemName: "star.fill")
-                        Text(score)
-                    }
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(GXTheme.gold)
-                }
-            }
-            if !item.displayMeta.isEmpty {
-                Text(item.displayMeta)
-                    .font(.caption)
-                    .foregroundStyle(GXTheme.secondaryText)
-            }
-        }
+    private func heroMeta(_ value: String?, gold: Bool = false) -> some View {
+        Text(value ?? "").font(.caption2.weight(.medium))
+            .foregroundStyle(gold ? GXTheme.gold : .white.opacity(0.82))
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(.white.opacity(0.13), in: Capsule())
     }
 
     private var actionRow: some View {
@@ -220,19 +208,6 @@ struct DetailView: View {
             .disabled(model.detail?.lines.isEmpty ?? true)
 
             Button {
-                showExternalMenu = true
-            } label: {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(GXTheme.comet)
-                    .frame(width: 46, height: 46)
-                    .background(GXTheme.surface, in: Circle())
-                    .overlay(Circle().stroke(GXTheme.stroke, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .disabled(model.detail?.lines.isEmpty ?? true)
-
-            Button {
                 app.toggleFavorite(item)
             } label: {
                 Image(systemName: app.isFavorite(item) ? "star.fill" : "star")
@@ -244,6 +219,7 @@ struct DetailView: View {
             }
             .buttonStyle(.plain)
         }
+        .padding(.horizontal, 18)
     }
 
     private var playButtonTitle: String {
@@ -251,6 +227,25 @@ struct DetailView: View {
             return "继续观看 · \(history.episodeName)"
         }
         return "从第一集开始"
+    }
+
+    private func castBlock(_ actors: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack { Text("演职人员").font(.title3.weight(.bold)).foregroundStyle(.white); Spacer(); Text("\(actors.split(separator: ",").count) 位").font(.caption).foregroundStyle(GXTheme.secondaryText) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 18) {
+                    ForEach(Array(actors.split(separator: ",").prefix(12)), id: \.self) { actor in
+                        VStack(spacing: 7) {
+                            Circle().fill(GXTheme.surfaceElevated).frame(width: 66, height: 66)
+                                .overlay { Text(String(actor.trimmingCharacters(in: .whitespaces).prefix(1))).font(.title2.weight(.semibold)).foregroundStyle(GXTheme.gold) }
+                            Text(String(actor)).font(.caption).foregroundStyle(.white.opacity(0.88)).lineLimit(1)
+                            Text("演员").font(.caption2).foregroundStyle(GXTheme.secondaryText)
+                        }.frame(width: 70)
+                    }
+                }
+            }.scrollClipDisabled()
+        }
+        .padding(.horizontal, 18)
     }
 
     private func infoBlock(_ detail: VodDetail) -> some View {
@@ -263,7 +258,7 @@ struct DetailView: View {
             }
             infoLine(label: "线路", value: "\(detail.lines.count) 条播放线路")
         }
-        .gxCard(padding: 14)
+        .padding(.horizontal, 18)
     }
 
     private func infoLine(label: String, value: String) -> some View {
@@ -337,6 +332,7 @@ struct DetailView: View {
                 }
             }
         }
+        .padding(.horizontal, 18)
     }
 
     private func episodeGrid(_ detail: VodDetail) -> some View {
@@ -407,7 +403,7 @@ struct DetailView: View {
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .gxCard(padding: 15)
+        .padding(.horizontal, 18)
     }
 
     private var loadingBlock: some View {

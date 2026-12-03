@@ -105,359 +105,214 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
-                header
+            LazyVStack(alignment: .leading, spacing: 26) {
                 hero
-                quickStats
+                sectionHeader("光影风向标", subtitle: "最近值得看的电影")
+                posterRail(Array((model.sections["最新上线"] ?? []).prefix(12)))
+                sectionHeader("继续探索", subtitle: "换一个片单，换一种心情")
                 categoryStrip
                 content
                 sourceShelf
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 32)
-            // 撑满可用宽度并左对齐，取代原来的 GeometryReader 定宽方案。
-            // GeometryReader 在 TabView 内部重建时会先返回 0 宽，把整块内容压成
-            // 0x0，表现就是切源后整页空白、必须下拉一次才恢复。
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
-        .refreshable {
-            await model.refresh()
-        }
-        .background {
-            ZStack {
-                GXTheme.heroGradient.ignoresSafeArea()
-                StarfieldBackground()
-            }
-        }
+        .refreshable { await model.refresh() }
+        .background(GXTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .task {
-            model.bind(app)
-            await model.load(app: app)
-        }
+        .task { model.bind(app); await model.load(app: app) }
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 9) {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
-                        .background(GXTheme.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    Text("影视")
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(.white)
+        HStack(spacing: 12) {
+            Button { router.openSearch() } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "sparkles").foregroundStyle(GXTheme.gold)
+                    Text("Marco Movie").font(.subheadline.weight(.bold)).foregroundStyle(.white)
                 }
-                Text("发现你想看的")
-                    .font(.subheadline)
-                    .foregroundStyle(GXTheme.secondaryText)
-            }
-            Spacer(minLength: 8)
-            Button {
-                router.openSearch()
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: 42, height: 42)
-                    .background(GXTheme.surfaceElevated, in: Circle())
-                    .overlay(Circle().stroke(GXTheme.stroke, lineWidth: 1))
-                    // 图标本身只有 42pt，且紧贴右侧。命中区不足时点偏几像素
-                    // 就会被下面的「当妈不容易」大图按钮接走，直接进了详情页。
-                    // 这里把可点区域撑到 60x60，并显式声明内容形状。
-                    .contentShape(Circle())
-                    .padding(9)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("搜索")
+            }.buttonStyle(.plain)
+            Spacer()
+            Button { router.push(.sourceManager) } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "shippingbox")
+                    Text(model.currentSourceName).lineLimit(1)
+                    Image(systemName: "chevron.down")
+                }
+                .font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .background(.white.opacity(0.10), in: Capsule())
+            }.buttonStyle(.plain)
+            Button { router.openSearch() } label: {
+                Image(systemName: "qrcode.viewfinder").font(.system(size: 17, weight: .medium))
+                    .frame(width: 34, height: 34).foregroundStyle(.white)
+            }.buttonStyle(.plain)
         }
-        // hero 在 header 之后绘制，命中测试也优先；显式抬高 header 的层级，
-        // 保证右上角那颗按钮在任何情况下都拿得到点击。
-        .zIndex(2)
+        .padding(.horizontal, 18).padding(.top, 8)
     }
 
     private var hero: some View {
-        Group {
+        ZStack(alignment: .topLeading) {
             if let item = model.heroItem {
-                Button {
-                    router.push(.detail(item))
-                } label: {
+                Button { router.push(.detail(item)) } label: {
                     ZStack(alignment: .bottomLeading) {
-                        // 用 Color.clear 定尺寸、图片放 overlay：
-                        // 竖版海报在 248pt 高度里用 .fill 会纵向溢出上百 pt，
-                        // .clipped() 只裁画面不裁命中区，溢出的部分会盖到上面的
-                        // header，把「搜索」按钮的点击吞掉（点搜索反而进了详情页）。
-                        Color.clear
-                            .frame(width: GXLayout.contentWidth, height: 248)
-                            .overlay { RemoteImage(url: item.pic, title: item.name) }
-                        LinearGradient(
-                            colors: [.black.opacity(0.30), .clear],
-                            startPoint: .top,
-                            endPoint: .center
-                        )
-                        .allowsHitTesting(false)
-                        LinearGradient(
-                            colors: [.clear, GXTheme.background.opacity(0.88), GXTheme.background],
-                            startPoint: .center,
-                            endPoint: .bottom
-                        )
-                        .allowsHitTesting(false)
-                        VStack(alignment: .leading, spacing: 9) {
-                            HStack(spacing: 7) {
-                                Text("今日推荐")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(GXTheme.accent, in: Capsule())
-                                Text(item.sourceName)
-                                    .font(.caption2)
-                                    .foregroundStyle(.white.opacity(0.72))
-                                    .lineLimit(1)
+                        RemoteImage(url: item.pic, title: item.name)
+                            .frame(width: GXLayout.screenWidth, height: 590)
+                            .clipped()
+                        LinearGradient(colors: [.black.opacity(0.48), .clear, .black.opacity(0.18), GXTheme.background], startPoint: .top, endPoint: .bottom)
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "sparkles").font(.caption2)
+                                Text("今日首推 · \(item.sourceName)")
                             }
-                            Text(item.name)
-                                .font(.system(size: 26, weight: .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                            HStack(spacing: 10) {
-                                if let year = item.year, !year.isEmpty { Text(year) }
-                                if let remarks = item.remarks, !remarks.isEmpty { Text(remarks) }
-                                if let score = item.score, !score.isEmpty, score != "0.0" {
-                                    Label(score, systemImage: "star.fill")
-                                        .foregroundStyle(GXTheme.gold)
-                                }
+                            .font(.caption2.weight(.semibold)).foregroundStyle(GXTheme.gold)
+                            Text(item.name).font(.system(size: 34, weight: .heavy)).foregroundStyle(.white)
+                                .lineLimit(2).shadow(color: .black.opacity(0.5), radius: 8)
+                            HStack(spacing: 8) {
+                                meta(item.year); meta(item.area)
+                                if let score = item.score, !score.isEmpty, score != "0.0" { meta("★ \(score)", gold: true) }
+                                meta(item.sourceName)
                             }
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(GXTheme.secondaryText)
-                            HStack(spacing: 10) {
+                            Button { router.push(.detail(item)) } label: {
                                 Label("立即观看", systemImage: "play.fill")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Color.black.opacity(0.82))
-                                    .padding(.horizontal, 18)
-                                    .padding(.vertical, 9)
+                                    .font(.subheadline.weight(.bold)).foregroundStyle(.black.opacity(0.85))
+                                    .padding(.horizontal, 24).padding(.vertical, 12)
                                     .background(GXTheme.gold, in: Capsule())
-                                Text("今日上新")
-                                    .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.7))
-                            }
-                            .padding(.top, 3)
+                            }.buttonStyle(.plain)
                         }
-                        .padding(18)
+                        .padding(.horizontal, 22).padding(.bottom, 36)
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 248)
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .stroke(GXTheme.stroke, lineWidth: 1)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                }
-                .buttonStyle(.plain)
+                    .frame(width: GXLayout.screenWidth, height: 590)
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                pageDots
             } else {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(GXTheme.surface)
-                    .frame(height: 230)
-                    .overlay {
-                        if model.isLoading {
-                            ProgressView().tint(GXTheme.gold)
-                        } else {
-                            EmptyViewState(
-                                icon: "sparkles.tv",
-                                title: "正在寻找星光",
-                                message: model.errorMessage ?? "加载最新影片后，这里会显示今日推荐。",
-                                actionTitle: "重新加载"
-                            ) {
-                                Task { await model.load(app: app, force: true) }
-                            }
-                        }
-                    }
+                Color.black.frame(height: 560).overlay {
+                    if model.isLoading { ProgressView().tint(GXTheme.gold) }
+                }
             }
+            header.zIndex(3)
         }
+        .frame(width: GXLayout.screenWidth, height: 590, alignment: .topLeading)
+        .padding(.horizontal, -18)
     }
 
-    private var quickStats: some View {
-        HStack(spacing: 10) {
-            statCard(value: "\(app.enabledSources.count)", label: "在线源", icon: "antenna.radiowaves.left.and.right")
-            statCard(value: "\(app.enabledLiveSources.count)", label: "直播源", icon: "tv")
-            statCard(value: "\(app.favorites.count)", label: "收藏", icon: "star")
+    private var pageDots: some View {
+        HStack(spacing: 5) {
+            Capsule().fill(GXTheme.gold).frame(width: 16, height: 4)
+            ForEach(0..<3, id: \.self) { _ in Capsule().fill(.white.opacity(0.35)).frame(width: 4, height: 4) }
         }
+        .frame(maxWidth: .infinity).padding(.bottom, 15)
     }
 
-    private func statCard(value: String, label: String, icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(GXTheme.gold)
-                    .frame(width: 26, height: 26)
-                    .background(
-                        GXTheme.gold.opacity(0.14),
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    )
-                Spacer(minLength: 0)
+    private func sectionHeader(_ title: String, subtitle: String? = nil) -> some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 21, weight: .bold)).foregroundStyle(.white)
+                if let subtitle { Text(subtitle).font(.caption).foregroundStyle(GXTheme.secondaryText) }
             }
-            Text(value)
-                .font(.system(size: 24, weight: .bold).monospacedDigit())
-                .foregroundStyle(.white)
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(GXTheme.secondaryText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .gxCard(padding: 13, radius: 16)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(GXTheme.secondaryText)
+        }.padding(.horizontal, 18)
+    }
+
+    private func posterRail(_ items: [VodItem]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(items) { item in
+                    Button { router.push(.detail(item)) } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            RemoteImage(url: item.pic, title: item.name)
+                                .frame(width: 150, height: 210)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(alignment: .topTrailing) {
+                                    if let score = item.score, !score.isEmpty, score != "0.0" {
+                                        Text(score).font(.caption2.weight(.bold)).foregroundStyle(.black.opacity(0.8))
+                                            .padding(.horizontal, 7).padding(.vertical, 4)
+                                            .background(GXTheme.gold, in: Capsule()).padding(8)
+                                    }
+                                }
+                            Text(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                            Text([item.year, item.typeName].compactMap { $0 }.joined(separator: " · "))
+                                .font(.caption2).foregroundStyle(GXTheme.secondary).lineLimit(1)
+                        }.frame(width: 150, alignment: .leading)
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal, 18)
+        }.scrollClipDisabled()
+    }
+
+    private func meta(_ value: String?, gold: Bool = false) -> some View {
+        Text(value ?? "").font(.caption2.weight(.medium))
+            .foregroundStyle(gold ? GXTheme.gold : .white.opacity(0.76))
+            .padding(.horizontal, 7).padding(.vertical, 4)
+            .background(.white.opacity(0.12), in: Capsule())
     }
 
     private var categoryStrip: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "片单", subtitle: "从当前源里挑一部")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    categoryButton("全部")
-                    ForEach(model.categories, id: \.self) { category in
-                        categoryButton(category)
-                    }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(["全部"] + model.categories, id: \.self) { title in
+                    Button {
+                        model.selectedCategory = title
+                        Task { await model.loadCategory(app: app, category: title) }
+                    } label: {
+                        Text(title).font(.subheadline.weight(.medium))
+                            .foregroundStyle(model.selectedCategory == title ? .black.opacity(0.85) : .white.opacity(0.8))
+                            .padding(.horizontal, 16).padding(.vertical, 9)
+                            .background(model.selectedCategory == title ? GXTheme.gold : GXTheme.surface, in: Capsule())
+                    }.buttonStyle(.plain)
                 }
-            }
-        }
-    }
-
-    private func categoryButton(_ title: String) -> some View {
-        Button {
-            model.selectedCategory = title
-            Task { await model.loadCategory(app: app, category: title) }
-        } label: {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(model.selectedCategory == title ? Color.black.opacity(0.84) : .white.opacity(0.82))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(
-                    model.selectedCategory == title ? GXTheme.gold : GXTheme.surface,
-                    in: Capsule()
-                )
-        }
-        .buttonStyle(.plain)
+            }.padding(.horizontal, 18)
+        }.scrollClipDisabled()
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             if model.isLoading && model.sections.isEmpty {
-                ProgressView("正在连接片源…")
-                    .tint(GXTheme.gold)
-                    .foregroundStyle(GXTheme.secondaryText)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 50)
+                ProgressView().tint(GXTheme.gold).frame(maxWidth: .infinity)
             } else if let error = model.errorMessage, model.sections.isEmpty {
-                EmptyViewState(
-                    icon: "wifi.exclamationmark",
-                    title: "没有连上片源",
-                    message: error,
-                    actionTitle: "重试"
-                ) {
+                EmptyViewState(icon: "wifi.exclamationmark", title: "没有连上片源", message: error, actionTitle: "重试") {
                     Task { await model.load(app: app, force: true) }
                 }
             } else {
                 ForEach(model.sections.keys.sorted(), id: \.self) { key in
                     if let items = model.sections[key], !items.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            SectionHeader(title: key, subtitle: "共 \(items.count) 部")
-                            posterGrid(items)
+                            sectionHeader(key, subtitle: "共 \(items.count) 部")
+                            posterRail(items)
                         }
                     }
                 }
-            }
-        }
-    }
-
-    private func posterGrid(_ items: [VodItem]) -> some View {
-        LazyVGrid(
-            columns: GXLayout.posterColumnsSpec,
-            spacing: 18
-        ) {
-            ForEach(items) { item in
-                Button {
-                    router.push(.detail(item))
-                } label: {
-                    PosterCard(item: item, width: GXLayout.posterWidth)
-                }
-                .buttonStyle(.plain)
             }
         }
     }
 
     private var sourceShelf: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(
-                title: "我的片源",
-                subtitle: "共 \(app.sources.count) 个，点一下切换当前源",
-                actionTitle: "管理"
-            ) {
-                router.push(.sourceManager)
-            }
-            if app.sources.isEmpty {
-                EmptyViewState(
-                    icon: "antenna.radiowaves.left.and.right.slash",
-                    title: "还没有片源",
-                    message: "去「管理」里导入 TVBox / LibreTV 配置，或恢复内置源目录。",
-                    actionTitle: "去管理"
-                ) {
-                    router.push(.sourceManager)
-                }
-            } else {
-                // 横向滑动，一屏露出 2.5 张卡，暗示「还能往左滑」。
-                // 全部 46 个源都在这一条里，不再截断。
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(app.sources) { source in
-                            sourceCard(source)
-                                .frame(width: 164)
-                        }
+            sectionHeader("我的片源", subtitle: "\(app.sources.count) 个片源 · 点按切换")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(app.sources) { source in
+                        Button {
+                            model.select(sourceID: source.id)
+                            Task { await model.load(app: app, force: true) }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Circle().fill(source.isEnabled ? GXTheme.success : GXTheme.secondaryText).frame(width: 6, height: 6)
+                                Text(source.name).font(.caption.weight(.medium)).foregroundStyle(.white)
+                            }.padding(.horizontal, 13).padding(.vertical, 10)
+                            .background(GXTheme.surface, in: Capsule())
+                        }.buttonStyle(.plain)
                     }
-                    .padding(.vertical, 1)
-                }
-                .scrollClipDisabled()
-            }
+                }.padding(.horizontal, 18)
+            }.scrollClipDisabled()
         }
     }
+}
 
-    private func sourceCard(_ source: VodSource) -> some View {
-        Button {
-            model.select(sourceID: source.id)
-            Task { await model.load(app: app, force: true) }
-        } label: {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 4) {
-                    Text(source.name)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Spacer(minLength: 2)
-                    Image(systemName: source.isEnabled ? "checkmark.circle.fill" : "circle")
-                        .font(.caption)
-                        .foregroundStyle(source.isEnabled ? GXTheme.success : GXTheme.secondaryText)
-                }
-                Text(source.host)
-                    .font(.caption2)
-                    .foregroundStyle(GXTheme.secondaryText)
-                    .lineLimit(1)
-                SourceHealthBadge(health: app.health[source.id])
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .gxCard(padding: 12, radius: 14)
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(
-                        model.selectedSourceID == source.id ? GXTheme.gold.opacity(0.8) : Color.clear,
-                        lineWidth: 1.5
-                    )
-            )
-        }
-        .buttonStyle(.plain)
+private extension HomeModel {
+    var currentSourceName: String {
+        storedApp?.sources.first { $0.id == selectedSourceID }?.name
+            ?? storedApp?.enabledSources.first?.name ?? "切换片源"
     }
 }

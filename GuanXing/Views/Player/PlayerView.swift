@@ -78,9 +78,7 @@ struct PlayerView: View {
                 )
                 : proxy.size
             VStack(spacing: 0) {
-                if !model.isFullscreen {
-                    topBar(model)
-                }
+
                 // 只改尺寸、不换分支：videoArea 始终占同一个结构位置。
                 // 用 if/else 切成两套布局会改变视图身份，AVPlayerLayer 被整块重建，
                 // 表现就是切全屏黑屏一次。
@@ -96,7 +94,7 @@ struct PlayerView: View {
                             : stage.width * 9.0 / 16.0
                     )
                 if !model.isFullscreen {
-                    episodePanel(model)
+                    mediaPanel(model)
                     Spacer(minLength: 0)
                 }
             }
@@ -304,6 +302,13 @@ struct PlayerView: View {
     private func controlsContent(_ model: PlayerModel) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
+                if !model.isFullscreen {
+                    Button { saveProgress(); dismiss() } label: {
+                        Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold))
+                            .frame(width: 36, height: 36).foregroundStyle(.white)
+                            .background(.black.opacity(0.34), in: Circle())
+                    }
+                }
                 if model.isFullscreen {
                     Button {
                         exitFullscreen(model)
@@ -321,7 +326,7 @@ struct PlayerView: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "arrow.triangle.branch")
-                        Text("线路 \(model.currentLineIndex + 1)/\(model.totalLineCount)")
+                        Text("\(model.line.name)  ▾")
                             .lineLimit(1)
                     }
                     .font(.caption.weight(.semibold))
@@ -357,7 +362,7 @@ struct PlayerView: View {
 
             Spacer()
 
-            HStack(spacing: 34) {
+            HStack(spacing: 48) {
                 Button { model.skip(-10) } label: {
                     Image(systemName: "gobackward.10")
                         .font(.system(size: 24))
@@ -367,7 +372,7 @@ struct PlayerView: View {
                     Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 28, weight: .semibold))
                         .foregroundStyle(Color.black.opacity(0.82))
-                        .frame(width: 58, height: 58)
+                        .frame(width: 52, height: 52)
                         .background(GXTheme.gold, in: Circle())
                 }
                 Button { model.skip(10) } label: {
@@ -515,101 +520,96 @@ struct PlayerView: View {
         .background(.black.opacity(0.82), in: Capsule())
     }
 
-    private func episodePanel(_ model: PlayerModel) -> some View {
-        let currentLine = model.detail.lines.indices.contains(model.currentLineIndex)
-            ? model.detail.lines[model.currentLineIndex]
-            : nil
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(model.line.name)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                    Text("\(model.line.episodes.count) 集 · \(model.sourceName)")
-                        .font(.caption2)
-                        .foregroundStyle(GXTheme.secondaryText)
-                }
-                Spacer()
-                Button {
-                    model.showLinePicker = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.triangle.branch")
-                        Text("线路")
+    private func mediaPanel(_ model: PlayerModel) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
+                RemoteImage(url: launch.item.pic, title: launch.item.name)
+                    .frame(width: 62, height: 86)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(model.titleText).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
+                    HStack(spacing: 6) {
+                        if let year = launch.item.year { panelMeta(year) }
+                        if let area = launch.item.area { panelMeta(area) }
+                        if let type = launch.item.typeName { panelMeta(type) }
                     }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(GXTheme.comet)
-                }
-                Button {
-                    model.showEpisodePicker = true
-                } label: {
-                    Text("选集")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(GXTheme.gold)
-                }
-            }
-            if let badge = currentLine?.badge, !badge.isEmpty {
-                HStack(spacing: 7) {
-                    Image(systemName: model.lineCanPlayNatively(model.currentLineIndex)
-                          ? "checkmark.circle.fill" : "info.circle.fill")
-                        .font(.caption2)
-                    Text(badge)
-                        .font(.caption2.weight(.medium))
-                    if let note = currentLine?.note, !note.isEmpty {
-                        Text("· \(note)")
-                            .font(.caption2)
-                            .lineLimit(1)
+                    HStack(spacing: 12) {
+                        panelTool("star", title: app.isFavorite(launch.item) ? "已收藏" : "收藏") { app.toggleFavorite(launch.item) }
+                        panelTool("arrow.down.to.line", title: "下载") { model.showExternalPicker = true }
+                        panelTool("square.and.arrow.up", title: "投屏") { model.showExternalPicker = true }
+                        panelTool("speedometer", title: speedLabel(model.speed)) { model.showSpeedPicker = true }
                     }
                 }
-                .foregroundStyle(model.lineCanPlayNatively(model.currentLineIndex)
-                                 ? GXTheme.success : GXTheme.gold)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(GXTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(model.line.episodes.indices, id: \.self) { index in
-                        let episode = model.line.episodes[index]
-                        let current = index == model.currentEpisodeIndex
-                        Button {
-                            model.select(episode: index)
-                        } label: {
-                            Text(episode.name)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(current ? Color.black.opacity(0.84) : .white.opacity(0.85))
-                                .lineLimit(1)
-                                .frame(minWidth: 52)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
-                                .background(
-                                    current ? GXTheme.gold : GXTheme.surface,
-                                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                Spacer(minLength: 0)
             }
             if let content = model.detail.content, !content.isEmpty {
-                Text(content)
-                    .font(.caption)
-                    .foregroundStyle(GXTheme.secondaryText)
-                    .lineLimit(4)
-                    .lineSpacing(3)
+                Text(content).font(.caption).foregroundStyle(GXTheme.secondaryText)
+                    .lineLimit(3).lineSpacing(4)
+            }
+            Divider().overlay(GXTheme.stroke)
+            HStack(spacing: 8) {
+                Text(model.currentLineIndex + 1 < model.detail.lines.count ? "第 \(model.currentLineIndex + 1) 季" : "选集")
+                    .font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                Spacer()
+                Button { model.showLinePicker = true } label: {
+                    Label(model.line.name, systemImage: "arrow.triangle.branch")
+                        .font(.caption.weight(.semibold)).foregroundStyle(GXTheme.gold)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(GXTheme.gold.opacity(0.12), in: Capsule())
+                }.buttonStyle(.plain)
+                Button { model.showEpisodePicker = true } label: {
+                    Image(systemName: "list.bullet").font(.caption).foregroundStyle(.white.opacity(0.8))
+                }.buttonStyle(.plain)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                ForEach(model.line.episodes.indices, id: \.self) { index in
+                    Button { model.select(episode: index) } label: {
+                        Text(shortEpisodeName(model.line.episodes[index].name))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(index == model.currentEpisodeIndex ? .black.opacity(0.85) : .white.opacity(0.82))
+                            .frame(maxWidth: .infinity).frame(height: 36)
+                            .background(index == model.currentEpisodeIndex ? GXTheme.gold : GXTheme.surface,
+                                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }.buttonStyle(.plain)
+                }
+            }
+            if let badge = model.currentMediaInfo?.badge, !badge.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "info.circle").font(.caption2)
+                    Text(badge).font(.caption2).foregroundStyle(GXTheme.secondaryText)
+                    Spacer()
+                    Button("其他播放器") { model.showExternalPicker = true }
+                        .font(.caption2.weight(.semibold)).foregroundStyle(GXTheme.gold)
+                }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .sheet(isPresented: Binding(
-            get: { model.showEpisodePicker },
-            set: { model.showEpisodePicker = $0 }
-        )) {
-            EpisodePickerSheet(model: model)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+        .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GXTheme.background)
+        .sheet(isPresented: Binding(get: { model.showEpisodePicker }, set: { model.showEpisodePicker = $0 })) {
+            EpisodePickerSheet(model: model).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
+    }
+
+    private func panelMeta(_ text: String) -> some View {
+        Text(text).font(.caption2).foregroundStyle(.white.opacity(0.62))
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(.white.opacity(0.08), in: Capsule())
+    }
+
+    private func panelTool(_ icon: String, title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 16, weight: .medium)).foregroundStyle(.white.opacity(0.82))
+                Text(title).font(.caption2).foregroundStyle(GXTheme.secondaryText)
+            }.frame(minWidth: 38)
+        }.buttonStyle(.plain)
+    }
+
+    private func shortEpisodeName(_ name: String) -> String {
+        if let range = name.range(of: #"E\d+"#, options: .regularExpression) { return String(name[range]) }
+        if name.count <= 4 { return name }
+        return String(name.prefix(4))
     }
 
     private func enterFullscreen(_ model: PlayerModel) {
