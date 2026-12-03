@@ -233,7 +233,7 @@ struct HomeView: View {
                                 }
                             Text(item.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
                             Text([item.year, item.typeName].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption2).foregroundStyle(GXTheme.secondary).lineLimit(1)
+                                .font(.caption2).foregroundStyle(GXTheme.secondaryText).lineLimit(1)
                         }.frame(width: 150, alignment: .leading)
                     }.buttonStyle(.plain)
                 }
